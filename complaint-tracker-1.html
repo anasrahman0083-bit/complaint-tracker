@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complaint Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #060608;
+      --surface: #0d0d10;
+      --border: rgba(255,255,255,0.07);
+      --border-hover: rgba(255,255,255,0.14);
+      --text-primary: #f0f0f2;
+      --text-secondary: #8a8a96;
+      --text-muted: #44444c;
+      --accent: #6366f1;
+      --accent-glow: rgba(99,102,241,0.25);
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --blue: #60a5fa;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+    .nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(6,6,8,0.85); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo { display: flex; align-items: center; gap: 10px; }
+    .nav-logo-icon { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .nav-title { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+    .nav-badge { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase; margin-left: 8px; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; outline: none; white-space: nowrap; }
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); border-color: var(--border-hover); }
+    .btn-primary { background: var(--accent); color: white; box-shadow: 0 0 20px var(--accent-glow); }
+    .btn-primary:hover { background: #7577f3; box-shadow: 0 0 30px var(--accent-glow); }
+    .btn-danger { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+    .btn-danger:hover { background: rgba(248,113,113,0.18); }
+    .main { max-width: 1800px; margin: 0 auto; padding: 72px 24px 32px; position: relative; z-index: 1; }
+    .setup-banner { background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(139,92,246,0.06)); border: 1px solid rgba(99,102,241,0.2); border-radius: 14px; padding: 20px 24px; margin-bottom: 24px; display: flex; align-items: flex-start; gap: 16px; }
+    .setup-banner-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+    .setup-banner h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: #a5b4fc; }
+    .setup-banner p { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+    .setup-url-row { display: flex; gap: 8px; margin-top: 12px; }
+    .setup-input { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(99,102,241,0.25); border-radius: 8px; padding: 8px 12px; color: var(--text-primary); font-size: 12px; outline: none; font-family: 'JetBrains Mono', monospace; transition: border-color 0.2s; }
+    .setup-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .setup-input::placeholder { color: var(--text-muted); }
+    .setup-status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .dot-ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-err { background: var(--red); }
+    .dot-idle { background: var(--text-muted); }
+    .stats-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; transition: border-color 0.2s; }
+    .stat-card:hover { border-color: var(--border-hover); }
+    .stat-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 6px; letter-spacing: -0.03em; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .toolbar-left { display: flex; align-items: center; gap: 8px; flex: 1; }
+    .search-wrap { position: relative; flex: 1; max-width: 320px; }
+    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; pointer-events: none; }
+    .search-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 8px 32px; color: var(--text-primary); font-size: 12px; outline: none; transition: all 0.2s; }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .search-input::placeholder { color: var(--text-muted); }
+    .filter-select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 28px 8px 10px; color: var(--text-secondary); font-size: 12px; outline: none; appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2344444c' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; transition: all 0.2s; }
+    .filter-select:focus { border-color: var(--accent); color: var(--text-primary); }
+    .filter-select option { background: #111; }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .table-scroll { overflow: auto; max-height: calc(100vh - 320px); }
+    table { border-collapse: collapse; width: 100%; }
+    thead th { background: rgba(255,255,255,0.025); border-bottom: 1px solid var(--border); padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; position: sticky; top: 0; z-index: 10; white-space: nowrap; }
+    tbody td { border-bottom: 1px solid rgba(255,255,255,0.04); padding: 11px 14px; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; transition: background 0.12s; }
+    tbody tr:hover td { background: rgba(99,102,241,0.04); }
+    tbody tr:last-child td { border-bottom: none; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 500; }
+    .badge-registered { background: rgba(96,165,250,0.1); color: #60a5fa; border: 1px solid rgba(96,165,250,0.2); }
+    .badge-in-progress { background: rgba(251,191,36,0.1); color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
+    .badge-resolved { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.2); }
+    .badge-closed { background: rgba(100,100,120,0.1); color: #6b7280; border: 1px solid rgba(100,100,120,0.2); }
+    .badge-critical { background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
+    .empty-state { padding: 64px 24px; text-align: center; }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.3; }
+    .empty-title { font-size: 14px; color: var(--text-secondary); margin-bottom: 4px; }
+    .empty-sub { font-size: 12px; color: var(--text-muted); }
+    .table-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 60; }
+    .overlay.open { opacity: 1; pointer-events: all; }
+    .side-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 520px; max-width: 100vw; background: #0a0a0d; border-left: 1px solid var(--border); transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.4,0,0.2,1); z-index: 70; overflow-y: auto; }
+    .side-panel.open { transform: translateX(0); }
+    .panel-inner { padding: 24px; }
+    .panel-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+    .panel-title { font-size: 15px; font-weight: 600; }
+    .panel-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+    .close-btn { width: 30px; height: 30px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: all 0.2s; flex-shrink: 0; }
+    .close-btn:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+
+    .form-section { margin-bottom: 20px; }
+    .form-section-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .form-section-label::after { content: ''; flex: 1; height: 1px; background: rgba(99,102,241,0.15); }
+    .form-group { margin-bottom: 10px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .form-grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+    label.field-label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+    .form-input { width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; padding: 8px 11px; color: var(--text-primary); font-size: 12.5px; outline: none; transition: all 0.2s; font-family: 'Inter', sans-serif; }
+    .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); background: rgba(255,255,255,0.05); }
+    .form-input::placeholder { color: var(--text-muted); }
+    .form-input[readonly] { opacity: 0.7; cursor: default; }
+    select.form-input { appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2344444c' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+    select.form-input option { background: #111; }
+    textarea.form-input { resize: vertical; min-height: 60px; }
+    .input-with-badge { position: relative; }
+    .input-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; pointer-events: none; }
+    .calc-hint { font-size: 10px; color: var(--purple); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+    .radio-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .radio-pill { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .radio-pill input { display: none; }
+    .radio-pill-inner { padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 500; border: 1px solid var(--border); color: var(--text-muted); transition: all 0.2s; background: rgba(255,255,255,0.02); }
+    .radio-pill input:checked + .radio-pill-inner { background: rgba(99,102,241,0.15); border-color: var(--accent); color: #a5b4fc; }
+    .radio-pill:hover .radio-pill-inner { border-color: var(--border-hover); color: var(--text-secondary); }
+    .form-actions { display: flex; gap: 10px; margin-top: 8px; }
+    .form-actions .btn { flex: 1; justify-content: center; padding: 11px; font-size: 13px; }
+    .row-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn { width: 26px; height: 26px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: all 0.2s; }
+    .icon-btn:hover.edit { background: rgba(96,165,250,0.1); color: var(--blue); }
+    .icon-btn:hover.del { background: rgba(248,113,113,0.1); color: var(--red); }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(60px); background: #16161a; border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; color: var(--text-primary); font-size: 12.5px; display: flex; align-items: center; gap: 8px; opacity: 0; transition: all 0.35s cubic-bezier(0.4,0,0.2,1); z-index: 100; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .sync-indicator { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+    .detail-field { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .detail-label { font-size: 11px; color: var(--text-muted); width: 130px; flex-shrink: 0; padding-top: 1px; }
+    .detail-value { font-size: 12.5px; color: var(--text-secondary); flex: 1; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .anim { animation: fadeUp 0.3s ease forwards; }
+    .total-cell { color: var(--green) !important; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="nav">
+  <div class="nav-logo">
+    <div class="nav-logo-icon">📋</div>
+    <span class="nav-title">Complaint Tracker</span>
+    <span class="nav-badge">v3.0</span>
+  </div>
+  <div class="nav-actions">
+    <div class="sync-indicator" id="syncIndicator">
+      <div class="dot dot-idle" id="syncDot"></div>
+      <span id="syncText">Local mode</span>
+    </div>
+    <button class="btn btn-ghost" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn btn-primary" onclick="openForm()">＋ New Entry</button>
+  </div>
+</nav>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Google Sheets Setup Banner -->
+  <div class="setup-banner" id="setupBanner">
+    <div class="setup-banner-icon">🔗</div>
+    <div style="flex:1;">
+      <h3>Connect to Google Sheets</h3>
+      <p>Paste your Google Apps Script Web App URL to sync data automatically.</p>
+      <div class="setup-url-row">
+        <input type="text" class="setup-input" id="sheetsUrl" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec" />
+        <button class="btn btn-primary" onclick="saveSheetUrl()">Connect</button>
+        <button class="btn btn-ghost" onclick="testConnection()">Test</button>
+      </div>
+      <div class="setup-status" id="setupStatus">
+        <div class="dot dot-idle"></div>
+        <span style="color:var(--text-muted);font-size:11px;">Enter your Web App URL to connect</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value" id="sTotal" style="color:var(--text-primary)">0</div></div>
+    <div class="stat-card"><div class="stat-label">Registered</div><div class="stat-value" id="sRegistered" style="color:var(--blue)">0</div></div>
+    <div class="stat-card"><div class="stat-label">In Progress</div><div class="stat-value" id="sInProgress" style="color:var(--yellow)">0</div></div>
+    <div class="stat-card"><div class="stat-label">Resolved</div><div class="stat-value" id="sResolved" style="color:var(--green)">0</div></div>
+    <div class="stat-card"><div class="stat-label">Critical</div><div class="stat-value" id="sCritical" style="color:var(--red)">0</div></div>
+    <div class="stat-card"><div class="stat-label">Total Parts ₹</div><div class="stat-value" id="sTotalParts" style="color:var(--purple)">0</div></div>
+    <div class="stat-card"><div class="stat-label">Total Billing ₹</div><div class="stat-value" id="sTotalBilling" style="color:var(--green)">0</div></div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-input" id="searchInput" placeholder="Search entries…" oninput="renderTable()">
+      </div>
+      <select class="filter-select" id="filterStatus" onchange="renderTable()">
+        <option value="all">All Status</option>
+        <option value="registered">Registered</option>
+        <option value="in-progress">In Progress</option>
+        <option value="resolved">Resolved</option>
+        <option value="closed">Closed</option>
+      </select>
+      <select class="filter-select" id="filterCategory" onchange="renderTable()">
+        <option value="all">All Categories</option>
+        <option value="taps">Taps</option>
+        <option value="bathroom">Bathroom</option>
+        <option value="kitchen">Kitchen</option>
+        <option value="sanitaryware">Sanitaryware</option>
+        <option value="shower">Shower</option>
+        <option value="accessories">Accessories</option>
+      </select>
+    </div>
+    <div id="deleteWrap" style="display:none;">
+      <button class="btn btn-danger" onclick="deleteSelected()">🗑 Delete (<span id="delCount">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table id="mainTable">
+        <thead>
+          <tr>
+            <th style="width:36px;"><input type="checkbox" id="checkAll" onchange="toggleAll()" style="cursor:pointer;accent-color:var(--accent);"></th>
+            <th>ID</th>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>City</th>
+            <th>Category</th>
+            <th>Product</th>
+            <th>Type</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>KM</th>
+            <th>KM Amt ₹</th>
+            <th>Parts ₹</th>
+            <th>Total ₹</th>
+            <th style="width:80px;"></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div id="emptyState" class="empty-state" style="display:none;">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">No complaints found</div>
+      <div class="empty-sub">Click "New Entry" to add your first complaint</div>
+    </div>
+    <div class="table-footer" id="tableFooter" style="display:none;">
+      <span id="rowCountText">0 rows</span>
+      <span id="lastSavedText">—</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Overlay + Form Panel -->
+<div class="overlay" id="formOverlay" onclick="closeForm()"></div>
+<div class="side-panel" id="formPanel">
+  <div class="panel-inner">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title" id="panelTitle">New Complaint</div>
+        <div class="panel-sub" id="panelSub">Fill in all required fields</div>
+      </div>
+      <button class="close-btn" onclick="closeForm()">×</button>
+    </div>
+
+    <form id="entryForm" onsubmit="saveEntry(event)">
+      <input type="hidden" id="editId">
+
+      <!-- Customer -->
+      <div class="form-section">
+        <div class="form-section-label">Customer Details</div>
+        <div class="form-group">
+          <label class="field-label">Full Name *</label>
+          <input class="form-input" id="f_name" required placeholder="Customer full name">
+        </div>
+        <div class="form-grid-2 form-group">
+          <div>
+            <label class="field-label">Phone *</label>
+            <input class="form-input" id="f_phone" required placeholder="+91 XXXXX XXXXX">
+          </div>
+          <div>
+            <label class="field-label">Email</label>
+            <input class="form-input" type="email" id="f_email" placeholder="email@example.com">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Address *</label>
+          <textarea class="form-input" id="f_address" required placeholder="Full delivery address" rows="2"></textarea>
+        </div>
+        <div class="form-grid-3 form-group">
+          <div>
+            <label class="field-label">City *</label>
+            <input class="form-input" id="f_city" required placeholder="City">
+          </div>
+          <div>
+            <label class="field-label">State</label>
+            <input class="form-input" id="f_state" placeholder="State">
+          </div>
+          <div>
+            <label class="field-label">PIN</label>
+            <input class="form-input" id="f_pin" placeholder="XXXXXX">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Dealer / Store</label>
+          <input class="form-input" id="f_dealer" placeholder="Where was it purchased?">
+        </div>
+      </div>
+
+      <!-- Product -->
+      <div class="form-section">
+        <div class="form-section-label">Product Details</div>
+        <div class="form-grid-2 form-group">
+          <div>
+            <label class="field-label">Category *</label>
+            <select class="form-input" id="f_category" required>
+              <option value="" disabled selected>Select category</option>
+              <option value="taps">Taps / Faucets</option>
+              <option value="bathroom">Bathroom Fittings</option>
+              <option value="kitchen">Kitchen Accessories</option>
+              <option value="sanitaryware">Sanitaryware</option>
+              <option value="shower">Showers</option>
+              <option value="accessories">Other Accessories</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Product Name *</label>
+            <input class="form-input" id="f_product" required placeholder="Model name">
+          </div>
+        </div>
+        <div class="form-grid-2 form-group">
+          <div>
+            <label class="field-label">Product Code</label>
+            <input class="form-input" id="f_productCode" placeholder="SKU / Code">
+          </div>
+          <div>
+            <label class="field-label">Finish</label>
+            <select class="form-input" id="f_finish">
+              <option value="" disabled selected>Select finish</option>
+              <option>Chrome Plated</option>
+              <option>Matte Black</option>
+              <option>Brushed Brass</option>
+              <option>Brushed Nickel</option>
+              <option>White</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2 form-group">
+          <div>
+            <label class="field-label">Purchase Date</label>
+            <input class="form-input" type="date" id="f_purchaseDate">
+          </div>
+          <div>
+            <label class="field-label">Invoice No.</label>
+            <input class="form-input" id="f_invoice" placeholder="Invoice #">
+          </div>
+        </div>
+      </div>
+
+      <!-- Complaint -->
+      <div class="form-section">
+        <div class="form-section-label">Complaint Details</div>
+        <div class="form-group">
+          <label class="field-label">Complaint Type *</label>
+          <div class="radio-group">
+            <label class="radio-pill"><input type="radio" name="ctype" value="Leakage" required><span class="radio-pill-inner">Leakage</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Finish Issue"><span class="radio-pill-inner">Finish Issue</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Functional Defect"><span class="radio-pill-inner">Functional</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Broken/Damaged"><span class="radio-pill-inner">Broken</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Missing Parts"><span class="radio-pill-inner">Missing Parts</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Installation"><span class="radio-pill-inner">Installation</span></label>
+            <label class="radio-pill"><input type="radio" name="ctype" value="Other"><span class="radio-pill-inner">Other</span></label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Description *</label>
+          <textarea class="form-input" id="f_desc" required placeholder="Describe the issue in detail…" rows="3"></textarea>
+        </div>
+      </div>
+
+      <!-- Warranty -->
+      <div class="form-section">
+        <div class="form-section-label">Warranty</div>
+        <div class="form-group">
+          <div class="radio-group">
+            <label class="radio-pill"><input type="radio" name="warranty" value="Yes"><span class="radio-pill-inner">Under Warranty</span></label>
+            <label class="radio-pill"><input type="radio" name="warranty" value="No"><span class="radio-pill-inner">Expired</span></label>
+            <label class="radio-pill"><input type="radio" name="warranty" value="Unknown"><span class="radio-pill-inner">Not Sure</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Service & Billing -->
+      <div class="form-section">
+        <div class="form-section-label">Service &amp; Billing</div>
+        <div class="form-grid-4 form-group">
+          <div>
+            <label class="field-label">KM Travelled</label>
+            <div class="input-with-badge">
+              <input class="form-input" type="number" id="f_km" min="0" step="0.1" placeholder="0" oninput="calcKmAmount()">
+              <span class="input-suffix">km</span>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Rate / KM (₹)</label>
+            <div class="input-with-badge">
+              <input class="form-input" type="number" id="f_kmRate" min="0" step="0.5" placeholder="12" oninput="calcKmAmount()">
+              <span class="input-suffix">₹/km</span>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">KM Amount (₹)</label>
+            <input class="form-input" type="number" id="f_kmAmount" placeholder="Auto" readonly style="background:rgba(167,139,250,0.04);border-color:rgba(167,139,250,0.2);">
+          </div>
+          <div>
+            <label class="field-label">Parts Price (₹)</label>
+            <input class="form-input" type="number" id="f_partsPrice" min="0" step="0.01" placeholder="0" oninput="calcTotal()">
+          </div>
+        </div>
+        <div id="calcHint" class="calc-hint" style="display:none;"></div>
+        <div class="form-grid-2 form-group" style="margin-top:10px;">
+          <div>
+            <label class="field-label">Labour Charge (₹)</label>
+            <input class="form-input" type="number" id="f_labour" min="0" step="1" placeholder="0" oninput="calcTotal()">
+          </div>
+          <div>
+            <label class="field-label">Total Amount (₹)</label>
+            <input class="form-input" type="number" id="f_total" placeholder="Auto-calculated" readonly style="background:rgba(52,211,153,0.04);border-color:rgba(52,211,153,0.2);color:var(--green);font-weight:600;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Office -->
+      <div class="form-section">
+        <div class="form-section-label">Office Use</div>
+        <div class="form-grid-2 form-group">
+          <div>
+            <label class="field-label">Priority</label>
+            <select class="form-input" id="f_priority">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Status</label>
+            <select class="form-input" id="f_status">
+              <option value="registered">Registered</option>
+              <option value="in-progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Remarks (internal notes)</label>
+          <textarea class="form-input" id="f_remarks" placeholder="Internal notes…" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submitBtn">Save Entry</button>
+        <button type="button" class="btn btn-ghost" onclick="closeForm()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Detail Panel -->
+<div class="overlay" id="detailOverlay" onclick="closeDetail()"></div>
+<div class="side-panel" id="detailPanel">
+  <div class="panel-inner" id="detailContent"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <div class="toast-dot" id="toastDot" style="background:var(--green)"></div>
+  <span id="toastMsg">Saved!</span>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+// CONFIG & STORAGE
+// ─────────────────────────────────────────
+const LS_KEY = 'ct_data_v4';
+const LS_URL = 'ct_sheets_url';
+
+let sheetsUrl = localStorage.getItem(LS_URL) || '';
+let selectedIds = new Set();
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; }
+}
+function setData(d) {
+  localStorage.setItem(LS_KEY, JSON.stringify(d));
+  document.getElementById('lastSavedText').textContent = 'Saved ' + new Date().toLocaleTimeString();
+}
+function genId() {
+  return 'CMP-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,5).toUpperCase();
+}
+
+// ─────────────────────────────────────────
+// BILLING CALC
+// ─────────────────────────────────────────
+function calcKmAmount() {
+  const km = parseFloat(document.getElementById('f_km').value) || 0;
+  const rate = parseFloat(document.getElementById('f_kmRate').value) || 0;
+  const amt = km * rate;
+  document.getElementById('f_kmAmount').value = amt > 0 ? amt.toFixed(2) : '';
+  const hint = document.getElementById('calcHint');
+  if (km > 0 && rate > 0) {
+    hint.style.display = '';
+    hint.textContent = `${km} km × ₹${rate}/km = ₹${amt.toFixed(2)}`;
+  } else {
+    hint.style.display = 'none';
+  }
+  calcTotal();
+}
+function calcTotal() {
+  const kmAmt = parseFloat(document.getElementById('f_kmAmount').value) || 0;
+  const parts = parseFloat(document.getElementById('f_partsPrice').value) || 0;
+  const labour = parseFloat(document.getElementById('f_labour').value) || 0;
+  const total = kmAmt + parts + labour;
+  document.getElementById('f_total').value = total > 0 ? total.toFixed(2) : '';
+}
+
+// ─────────────────────────────────────────
+// GOOGLE SHEETS SYNC
+// ─────────────────────────────────────────
+function saveSheetUrl() {
+  const url = document.getElementById('sheetsUrl').value.trim();
+  if (!url) { toast('Please enter a URL', 'error'); return; }
+  sheetsUrl = url;
+  localStorage.setItem(LS_URL, url);
+  updateSyncStatus('connected', 'Connected to Google Sheets');
+  toast('Google Sheets URL saved!');
+  setStatus('✅ Connected', 'var(--green)');
+}
+function testConnection() {
+  const url = document.getElementById('sheetsUrl').value.trim();
+  if (!url) { toast('Enter a URL first', 'error'); return; }
+  setStatus('⏳ Testing…', 'var(--yellow)');
+  fetch(url)
+    .then(r => r.ok ? r.text() : Promise.reject('HTTP ' + r.status))
+    .then(() => { setStatus('✅ Connected!', 'var(--green)'); toast('Connection works!'); })
+    .catch(e => { setStatus('❌ Failed: ' + e, 'var(--red)'); toast('Connection failed', 'error'); });
+}
+function setStatus(msg, color) {
+  document.getElementById('setupStatus').innerHTML =
+    `<div class="dot" style="background:${color};"></div><span style="color:${color};font-size:11px;">${msg}</span>`;
+}
+function updateSyncStatus(state, text) {
+  const dot = document.getElementById('syncDot');
+  document.getElementById('syncText').textContent = text;
+  dot.className = 'dot ' + (state==='connected'?'dot-ok':state==='error'?'dot-err':'dot-idle');
+}
+async function syncToSheets(payload) {
+  if (!sheetsUrl) return true;
+  updateSyncStatus('connected', 'Syncing…');
+  try {
+    await fetch(sheetsUrl, { method:'POST', body:JSON.stringify(payload), headers:{'Content-Type':'text/plain'} });
+    updateSyncStatus('connected', 'Synced ✓');
+    return true;
+  } catch {
+    updateSyncStatus('error', 'Sync failed');
+    toast('Saved locally — Sheets sync failed', 'warn');
+    return false;
+  }
+}
+
+
+
+// ─────────────────────────────────────────
+// RENDER TABLE
+// ─────────────────────────────────────────
+function renderTable() {
+  const data = getData();
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const fStatus = document.getElementById('filterStatus').value;
+  const fCat = document.getElementById('filterCategory').value;
+
+  let rows = data.filter(r => {
+    const s = !search || Object.values(r).some(v => String(v).toLowerCase().includes(search));
+    const st = fStatus === 'all' || r.status === fStatus;
+    const ct = fCat === 'all' || r.category === fCat;
+    return s && st && ct;
+  }).sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  const footer = document.getElementById('tableFooter');
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    footer.style.display = 'none';
+  } else {
+    empty.style.display = 'none';
+    footer.style.display = '';
+    tbody.innerHTML = rows.map((r, i) => {
+      const total = calcRowTotal(r);
+      return `
+      <tr class="anim" style="animation-delay:${Math.min(i*20,200)}ms" data-id="${r.id}">
+        <td><input type="checkbox" class="row-cb" data-id="${r.id}" ${selectedIds.has(r.id)?'checked':''} onchange="toggleRow('${r.id}')" style="cursor:pointer;accent-color:var(--accent);"></td>
+        <td class="mono" style="font-size:10px;color:var(--text-muted);cursor:pointer;" onclick="openDetail('${r.id}')" title="${r.id}">${r.id.slice(0,14)}…</td>
+        <td style="font-size:11px;">${fmtDate(r.date)}</td>
+        <td style="color:var(--text-primary);font-weight:500;cursor:pointer;" onclick="openDetail('${r.id}')">${r.customerName||'—'}</td>
+        <td class="mono" style="font-size:11px;">${r.phone||'—'}</td>
+        <td>${r.city||'—'}</td>
+        <td><span style="font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.04);border:1px solid var(--border);color:var(--text-muted);">${cap(r.category)}</span></td>
+        <td style="color:#d4d4d4;">${r.product||'—'}</td>
+        <td style="font-size:11px;">${r.complaintType||'—'}</td>
+        <td>${prioBadge(r.priority)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td class="mono" style="font-size:11px;">${r.km||'—'}</td>
+        <td class="mono" style="font-size:11px;">${r.kmAmount ? '₹'+fmtNum(r.kmAmount) : '—'}</td>
+        <td class="mono" style="font-size:11px;">${r.partsPrice ? '₹'+fmtNum(r.partsPrice) : '—'}</td>
+        <td class="total-cell" style="font-size:12px;">${total > 0 ? '₹'+fmtNum(total) : '—'}</td>
+        <td>
+          <div class="row-actions">
+            <button class="icon-btn edit" onclick="editEntry('${r.id}')" title="Edit">✏️</button>
+            <button class="icon-btn del" onclick="delEntry('${r.id}')" title="Delete">🗑</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+    document.getElementById('rowCountText').textContent = `${rows.length} of ${data.length} entries`;
+  }
+
+  updateStats(data);
+  updateDeleteBtn();
+}
+
+function calcRowTotal(r) {
+  return (parseFloat(r.kmAmount)||0) + (parseFloat(r.partsPrice)||0) + (parseFloat(r.labour)||0);
+}
+function fmtNum(n) { return parseFloat(n).toLocaleString('en-IN', {minimumFractionDigits:0,maximumFractionDigits:2}); }
+function statusBadge(s) {
+  const m = { registered:'badge-registered','in-progress':'badge-in-progress',resolved:'badge-resolved',closed:'badge-closed' };
+  return `<span class="badge ${m[s]||'badge-registered'}">${cap(s)}</span>`;
+}
+function prioBadge(p) {
+  if (p==='critical') return `<span class="badge badge-critical">Critical</span>`;
+  const colors = { high:'#fb923c', medium:'#fbbf24', low:'#525252' };
+  return `<span style="font-size:11px;color:${colors[p]||'#525252'};font-weight:500;">${cap(p)}</span>`;
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'});
+}
+function cap(s) { if (!s) return '—'; return s.charAt(0).toUpperCase()+s.slice(1).replace(/-/g,' '); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ─────────────────────────────────────────
+// STATS
+// ─────────────────────────────────────────
+function updateStats(d) {
+  document.getElementById('sTotal').textContent = d.length;
+  document.getElementById('sRegistered').textContent = d.filter(r=>r.status==='registered').length;
+  document.getElementById('sInProgress').textContent = d.filter(r=>r.status==='in-progress').length;
+  document.getElementById('sResolved').textContent = d.filter(r=>r.status==='resolved').length;
+  document.getElementById('sCritical').textContent = d.filter(r=>r.priority==='critical').length;
+  const totalParts = d.reduce((s,r)=>s+(parseFloat(r.partsPrice)||0),0);
+  const totalBilling = d.reduce((s,r)=>s+calcRowTotal(r),0);
+  document.getElementById('sTotalParts').textContent = totalParts > 0 ? '₹'+fmtNum(totalParts) : '0';
+  document.getElementById('sTotalBilling').textContent = totalBilling > 0 ? '₹'+fmtNum(totalBilling) : '0';
+}
+
+// ─────────────────────────────────────────
+// SELECTION
+// ─────────────────────────────────────────
+function toggleRow(id) { selectedIds.has(id) ? selectedIds.delete(id) : selectedIds.add(id); updateDeleteBtn(); }
+function toggleAll() {
+  const all = document.getElementById('checkAll').checked;
+  document.querySelectorAll('.row-cb').forEach(c => { all ? selectedIds.add(c.dataset.id) : selectedIds.delete(c.dataset.id); c.checked = all; });
+  updateDeleteBtn();
+}
+function updateDeleteBtn() {
+  const n = selectedIds.size;
+  document.getElementById('deleteWrap').style.display = n > 0 ? '' : 'none';
+  document.getElementById('delCount').textContent = n;
+}
+async function deleteSelected() {
+  if (!confirm(`Delete ${selectedIds.size} selected entries?`)) return;
+  for (const id of [...selectedIds]) await syncToSheets({ action:'delete', id });
+  setData(getData().filter(r => !selectedIds.has(r.id)));
+  selectedIds.clear(); renderTable(); toast('Entries deleted');
+}
+
+// ─────────────────────────────────────────
+// FORM PANEL
+// ─────────────────────────────────────────
+function openForm() {
+  document.getElementById('editId').value = '';
+  document.getElementById('entryForm').reset();
+  document.getElementById('panelTitle').textContent = 'New Complaint';
+  document.getElementById('panelSub').textContent = 'Fill in all required fields';
+  document.getElementById('submitBtn').textContent = 'Save Entry';
+  document.getElementById('f_status').value = 'registered';
+  document.getElementById('f_priority').value = 'medium';
+  document.getElementById('calcHint').style.display = 'none';
+  document.getElementById('formPanel').classList.add('open');
+  document.getElementById('formOverlay').classList.add('open');
+}
+function closeForm() {
+  document.getElementById('formPanel').classList.remove('open');
+  document.getElementById('formOverlay').classList.remove('open');
+}
+function editEntry(id) {
+  const r = getData().find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editId').value = id;
+  document.getElementById('panelTitle').textContent = 'Edit Complaint';
+  document.getElementById('panelSub').textContent = id;
+  document.getElementById('submitBtn').textContent = 'Update Entry';
+  ['name','phone','email','address','city','state','pin','dealer',
+   'category','product','productCode','purchaseDate','invoice','desc','remarks'].forEach(k => {
+    const map = {name:'customerName',desc:'description'};
+    document.getElementById('f_'+k).value = r[map[k]||k]||'';
+  });
+  document.getElementById('f_finish').value = r.finish||'';
+  document.getElementById('f_priority').value = r.priority||'medium';
+  document.getElementById('f_status').value = r.status||'registered';
+  document.getElementById('f_km').value = r.km||'';
+  document.getElementById('f_kmRate').value = r.kmRate||'';
+  document.getElementById('f_kmAmount').value = r.kmAmount||'';
+  document.getElementById('f_partsPrice').value = r.partsPrice||'';
+  document.getElementById('f_labour').value = r.labour||'';
+  document.getElementById('f_total').value = r.total||'';
+  const ct = document.querySelector(`input[name="ctype"][value="${r.complaintType}"]`);
+  if (ct) ct.checked = true;
+  const wt = document.querySelector(`input[name="warranty"][value="${r.warranty}"]`);
+  if (wt) wt.checked = true;
+  calcKmAmount();
+  document.getElementById('formPanel').classList.add('open');
+  document.getElementById('formOverlay').classList.add('open');
+}
+
+async function saveEntry(e) {
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  btn.innerHTML = '<div class="spinner"></div> Saving…'; btn.disabled = true;
+
+  const editId = document.getElementById('editId').value;
+  const ct = document.querySelector('input[name="ctype"]:checked');
+  const wt = document.querySelector('input[name="warranty"]:checked');
+  const km = parseFloat(document.getElementById('f_km').value)||0;
+  const kmRate = parseFloat(document.getElementById('f_kmRate').value)||0;
+  const kmAmount = parseFloat(document.getElementById('f_kmAmount').value)||0;
+  const partsPrice = parseFloat(document.getElementById('f_partsPrice').value)||0;
+  const labour = parseFloat(document.getElementById('f_labour').value)||0;
+  const total = kmAmount + partsPrice + labour;
+
+  const entry = {
+    id: editId || genId(),
+    customerName: document.getElementById('f_name').value,
+    phone: document.getElementById('f_phone').value,
+    email: document.getElementById('f_email').value,
+    address: document.getElementById('f_address').value,
+    city: document.getElementById('f_city').value,
+    state: document.getElementById('f_state').value,
+    pin: document.getElementById('f_pin').value,
+    dealer: document.getElementById('f_dealer').value,
+    category: document.getElementById('f_category').value,
+    product: document.getElementById('f_product').value,
+    productCode: document.getElementById('f_productCode').value,
+    finish: document.getElementById('f_finish').value,
+    purchaseDate: document.getElementById('f_purchaseDate').value,
+    invoice: document.getElementById('f_invoice').value,
+    complaintType: ct ? ct.value : '',
+    description: document.getElementById('f_desc').value,
+    warranty: wt ? wt.value : '',
+    priority: document.getElementById('f_priority').value,
+    status: document.getElementById('f_status').value,
+    remarks: document.getElementById('f_remarks').value,
+    km, kmRate, kmAmount, partsPrice, labour,
+    total: total > 0 ? total : 0,
+    updatedAt: new Date().toISOString(),
+  };
+
+  let data = getData();
+  if (editId) {
+    const idx = data.findIndex(r => r.id === editId);
+    if (idx >= 0) { entry.createdAt = data[idx].createdAt; entry.date = data[idx].date; data[idx] = entry; }
+    await syncToSheets({ action:'update', ...entry });
+  } else {
+    entry.createdAt = new Date().toISOString();
+    entry.date = new Date().toISOString();
+    data.push(entry);
+    await syncToSheets({ action:'add', ...entry });
+  }
+
+  setData(data); closeForm(); renderTable();
+  toast(editId ? 'Entry updated!' : 'Complaint saved!');
+  btn.textContent = editId ? 'Update Entry' : 'Save Entry'; btn.disabled = false;
+}
+
+// ─────────────────────────────────────────
+// DELETE SINGLE
+// ─────────────────────────────────────────
+async function delEntry(id) {
+  if (!confirm('Delete this complaint?')) return;
+  await syncToSheets({ action:'delete', id });
+  setData(getData().filter(r => r.id !== id));
+  selectedIds.delete(id); renderTable(); toast('Entry deleted');
+}
+
+// ─────────────────────────────────────────
+// DETAIL PANEL
+// ─────────────────────────────────────────
+function openDetail(id) {
+  const r = getData().find(x => x.id === id);
+  if (!r) return;
+  const total = calcRowTotal(r);
+  const fields = [
+    ['Complaint ID', `<span class="mono" style="font-size:11px;">${r.id}</span>`],
+    ['Date', fmtDate(r.date)],
+    ['Customer Name', r.customerName], ['Phone', r.phone], ['Email', r.email],
+    ['Address', r.address], ['City', r.city], ['State', r.state], ['PIN', r.pin], ['Dealer', r.dealer],
+    ['Category', cap(r.category)], ['Product', r.product], ['Product Code', r.productCode], ['Finish', r.finish],
+    ['Purchase Date', fmtDate(r.purchaseDate)], ['Invoice', r.invoice],
+    ['Complaint Type', r.complaintType], ['Description', r.description], ['Warranty', r.warranty],
+    ['Priority', prioBadge(r.priority)], ['Status', statusBadge(r.status)],
+    ['KM Travelled', r.km ? r.km+' km' : '—'],
+    ['Rate / KM', r.kmRate ? '₹'+r.kmRate+'/km' : '—'],
+    ['KM Amount', r.kmAmount ? '₹'+fmtNum(r.kmAmount) : '—'],
+    ['Parts Price', r.partsPrice ? '₹'+fmtNum(r.partsPrice) : '—'],
+    ['Labour Charge', r.labour ? '₹'+fmtNum(r.labour) : '—'],
+    ['Total Amount', total > 0 ? `<strong style="color:var(--green);">₹${fmtNum(total)}</strong>` : '—'],
+    ['Remarks', r.remarks],
+  ];
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">${r.customerName||'Unknown'}</div>
+        <div class="panel-sub">${r.id}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:11px;" onclick="editEntry('${r.id}');closeDetail();">✏️ Edit</button>
+        <button class="close-btn" onclick="closeDetail()">×</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+      ${statusBadge(r.status)} ${prioBadge(r.priority)}
+    </div>
+    ${fields.map(([l,v]) => `
+      <div class="detail-field">
+        <div class="detail-label">${l}</div>
+        <div class="detail-value">${v||'—'}</div>
+      </div>`).join('')}
+    <div style="margin-top:12px;font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">
+      Created: ${r.createdAt?new Date(r.createdAt).toLocaleString():'—'} &nbsp;·&nbsp; 
+      Updated: ${r.updatedAt?new Date(r.updatedAt).toLocaleString():'—'}
+    </div>`;
+
+  document.getElementById('detailPanel').classList.add('open');
+  document.getElementById('detailOverlay').classList.add('open');
+}
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+  document.getElementById('detailOverlay').classList.remove('open');
+}
+
+// ─────────────────────────────────────────
+// EXPORT CSV
+// ─────────────────────────────────────────
+function exportCSV() {
+  const data = getData();
+  if (!data.length) { toast('No data to export','error'); return; }
+  const headers = ['ID','Date','Customer Name','Phone','Email','Address','City','State','PIN','Dealer',
+    'Category','Product','Product Code','Finish','Purchase Date','Invoice','Complaint Type','Description',
+    'Warranty','Priority','Status','KM','KM Rate','KM Amount','Parts Price','Labour','Total','Remarks'];
+  const e = v => { if (!v&&v!==0) return ''; const s=String(v); return (s.includes(',')||s.includes('"')||s.includes('\n')) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const rows = data.map(r => [
+    e(r.id), e(r.date?new Date(r.date).toLocaleDateString():''),
+    e(r.customerName),e(r.phone),e(r.email),e(r.address),e(r.city),e(r.state),e(r.pin),e(r.dealer),
+    e(r.category),e(r.product),e(r.productCode),e(r.finish),
+    e(r.purchaseDate?new Date(r.purchaseDate).toLocaleDateString():''),
+    e(r.invoice),e(r.complaintType),e(r.description),e(r.warranty),e(r.priority),e(r.status),
+    e(r.km),e(r.kmRate),e(r.kmAmount),e(r.partsPrice),e(r.labour),e(calcRowTotal(r)||''),e(r.remarks)
+  ]);
+  const csv = [headers.join(','), ...rows.map(r=>r.join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  a.download = `complaints_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); toast('CSV exported!');
+}
+
+// ─────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  const colors = { success:'var(--green)', error:'var(--red)', warn:'var(--yellow)' };
+  document.getElementById('toastDot').style.background = colors[type]||colors.success;
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ─────────────────────────────────────────
+// KEYBOARD SHORTCUTS
+// ─────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeForm(); closeDetail(); }
+  if ((e.ctrlKey||e.metaKey) && e.key==='n') { e.preventDefault(); openForm(); }
+  if ((e.ctrlKey||e.metaKey) && e.key==='e') { e.preventDefault(); exportCSV(); }
+  if ((e.ctrlKey||e.metaKey) && e.key==='f') { e.preventDefault(); document.getElementById('searchInput').focus(); }
+});
+
+// ─────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────
+if (sheetsUrl) {
+  document.getElementById('sheetsUrl').value = sheetsUrl;
+  updateSyncStatus('connected', 'Google Sheets');
+}
+renderTable();
+</script>
+</body>
+</html>
